@@ -51,12 +51,11 @@
                         <x-input-label for="bookshelf" value="Kategori Rak Buku"/>
                         <x-select-input id="bookshelf" name="bookshelf_id" class="mt-1 block w-full" required>
                             <option value="">Open this select menu</option>
-                            @foreach($bookshelves as $key => $value)
-                                @if(old('bookshelf_id', $book->bookshelf_id) == $key)
-                                    <option value="{{ $key }}" selected>{{ $value }}</option>
-                                @else
-                                    <option value="{{ $key }}">{{ $value }}</option>
-                                @endif
+                            @foreach($bookshelves ?? [] as $rak)
+                                <option value="{{ $rak->id }}" 
+                                    {{ old('bookshelf_id', $book->bookshelf_id ?? '') == $rak->id ? 'selected' : '' }}>
+                                    {{ $rak->code }} - {{ $rak->name }}
+                                </option>
                             @endforeach
                         </x-select-input>
                     </div>
@@ -68,7 +67,7 @@
                     </div>
 
                     <div class="flex items-center gap-4">
-                        <x-secondary-button tag="a" href="">Cancel</x-secondary-button>
+                        <x-secondary-button tag="a" href="{{ route('books') }}">Cancel</x-secondary-button>
                         <!-- <x-primary-button name="save_and_create" value="true">Save & Create Another</x-primary-button> -->
                         <x-primary-button value="true">Update</x-primary-button>
                     </div>

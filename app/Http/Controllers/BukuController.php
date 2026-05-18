@@ -11,109 +11,101 @@ class BukuController extends Controller
 {
     public function index()
     {
-        $data['books'] = Book::with('bookshelf')->get();
+        $data['books'] = Book::with('bookshelf')->latest()->paginate(10); // tambah pagination
         return view('books.index', $data);
     }
 
-    // public function show($id)
-    // {
-    //     $bookshelf = Bookshelf::with('books')->findOrFail($id);
-    //     return view('books.show', compact('bookshelf'));
-    // }
-
-    public function create(){
-        $data['bookshelves'] = Bookshelf::pluck('name','id');
-        return view('books.create', $data);
+    public function create()
+    {
+        $bookshelves = Bookshelf::orderBy('name')->get();
+        return view('books.create', compact('bookshelves'));
     }
 
-    public function store(Request $request){
+    public function store(Request $request)
+    {
         $validated = $request->validate([
-            'title' => 'required|max:255',
-            'author' => 'required|max:150',
-            'year' => 'required|digits:4|integer|min:1900|max:'.(date('Y')),
-            'publisher' => 'required|max:100',
-            'city' => 'required|max:75',
-            'quantity' => 'required|numeric',
-            'bookshelf_id' => 'required',
-            'cover' => 'nullable|image',
-    ]);
-    if($request->hasFile('cover')){
-        $path = $request->file('cover')->storeAs(
-        'cover_buku',
-        'cover_buku_'.time() . '.' . $request->file('cover')->extension(),
-        'public'
-        );
-        $validated['cover'] = basename($path);
-    }
-    Book::create($validated);
+            'title'        => 'required|max:255',
+            'author'       => 'required|max:150',
+            'year'         => 'required|digits:4|integer|min:1900|max:'.date('Y'),
+            'publisher'    => 'required|max:100',
+            'city'         => 'required|max:75',
+            'bookshelf_id' => 'required|exists:bookshelves,id',
+            'cover'        => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
 
-    $notification = array(
-    'message' => "Data buku berhasil ditambahkan!",
-    'alert-type' => 'success'
-    );
-
-    if($request->save == true){
-        return redirect()->route('books')->with($notification);
-    }else{
-        return redirect()->route('books.create')->with($notification);
-    }
-    }
-
-    public function edit(string $id){
-        $data['book'] = Book::find($id);
-        $data['bookshelves'] = Bookshelf::pluck('name','id');
-        return view('books.edit', $data);
-    }
-    
-    public function update(Request $request, string $id){
-        $book = Book::find($id);
-        $validated = $request->validate([
-            'title' => 'required|max:255',
-            'author' => 'required|max:150',
-            'year' => 'required|digits:4|integer|min:1900|max:'.(date('Y')),
-            'publisher' => 'required|max:100',
-            'city' => 'required|max:75',
-            // 'quantity' => 'required|numeric',
-            'bookshelf_id' => 'required',
-            'cover' => 'nullable|image',
-    ]);
-
-    if($request->hasFile('cover')){
-        if($book->cover != null){
-            Storage::delete('public/cover_buku/'.$request->old_cover);
+        if($request->hasFile('cover')){
+            $path = $request->file('cover')->storeAs(
+                'cover_buku',
+                'cover_buku_'.time() . '.' . $request->file('cover')->extension(),
+                'public'
+            );
+            $validated['cover'] = basename($path);
         }
-        $path = $request->file('cover')->storeAs(
-        'cover_buku',
-        'cover_buku_'.time() . '.' . $request->file('cover')->extension(),
-        'public'
-        );
 
-        $validated['cover'] = basename($path);
-    }
-    Book::where('id', $id)->update($validated);
+        Book::create($validated);
 
-    $notification = array(
-    'message' => "Data buku berhasil diperbarui!",
-    'alert-type' => 'success'
-    );
+        $notification = [
+            'message' => 'Data buku berhasil ditambahkan!',
+            'alert-type' => 'success'
+        ];
 
-    return redirect()->route('books')->with($notification);
+        return redirect()->route('books')->with($notification);
     }
 
-    public function destroy(string $id){
-        $book = Book::findOrFail($id);
+    public function edit(Book $book)
+    {
+        $bookshelves = Bookshelf::orderBy('name')->get();
+        return view('books.edit', compact('book', 'bookshelves'));
+    }
 
-        Storage::delete('public/cover_buku/'.$book->cover);
+    public function update(Request $request, Book $book)
+    {
+
+        $validated = $request->validate([
+            'title'        => 'required|max:255',
+            'author'       => 'required|max:150',
+            'year'         => 'required|digits:4|integer|min:1900|max:'.date('Y'),
+            'publisher'    => 'required|max:100',
+            'city'         => 'required|max:75',
+            'bookshelf_id' => 'required|exists:bookshelves,id',
+            'cover'        => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        ]);
+
+        if($request->hasFile('cover')){
+            if($book->cover){
+                Storage::disk('public')->delete('cover_buku/'.$book->cover);
+            }
+            $path = $request->file('cover')->storeAs(
+                'cover_buku',
+                'cover_buku_'.time() . '.' . $request->file('cover')->extension(),
+                'public'
+            );
+            $validated['cover'] = basename($path);
+        }
+
+        $book->update($validated);
+
+        $notification = [
+            'message' => 'Data buku berhasil diperbarui!',
+            'alert-type' => 'success'
+        ];
+
+        return redirect()->route('books')->with($notification);
+    }
+
+    public function destroy(Book $book)
+    {
+        if ($book->cover) {
+            Storage::disk('public')->delete('cover_buku/'.$book->cover);
+        }
 
         $book->delete();
-        
-    $notification = array(
-    'message' => "Data buku berhasil dihapus!",
-    'alert-type' => 'success'
-    );
 
-    return redirect()->route('books')->with($notification);
+        $notification = [
+            'message' => 'Data buku berhasil dihapus!',
+            'alert-type' => 'success'
+        ];
 
+        return redirect()->route('books')->with($notification);
     }
-
 }
