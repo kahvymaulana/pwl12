@@ -13,8 +13,9 @@ return new class extends Migration
     {
         Schema::create('bookshelves', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 10);
-            $table->string('name');
+            $table->string('code')->unique();      // kode rak (contoh: RAK-001)
+            $table->string('name');                // nama rak (contoh: Rak Sastra)
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }
